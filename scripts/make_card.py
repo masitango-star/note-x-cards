@@ -19,6 +19,8 @@ ACCENT = (150, 60, 45)
 SERIF = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Medium.ttc"
 SANS = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
 SANS_M = "/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc"
+SANS_B = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+SERIF_B = "/usr/share/fonts/opentype/noto/NotoSerifCJK-SemiBold.ttc"
 
 NO_START = set("、。，．・：；？！ー」』）】〕…‥ぁぃぅぇぉっゃゅょァィゥェォッャュョ")
 NO_END = set("「『（【〔")
@@ -157,6 +159,48 @@ def make(quote, title, out, bg=None, focus_x=0.5):
     img.save(out, "PNG", optimize=True)
 
 
+def make_full(quote, title, out, bg, focus_x=0.5, font="sans"):
+    """Full-bleed background, darkened, with the quote in white across the middle."""
+    pic = cover(Image.open(bg).convert("RGB"), W, H, focus_x)
+    # darken evenly, then a little more through the centre band where the quote sits
+    shade = Image.new("L", (W, H), 0)
+    sd = ImageDraw.Draw(shade)
+    for y in range(H):
+        t = abs(y - H * 0.5) / (H * 0.5)          # 0 at centre, 1 at edges
+        sd.line([(0, y), (W, y)], fill=int(105 - 45 * t))
+    img = Image.composite(Image.new("RGB", (W, H), (8, 14, 18)), pic, shade)
+    d = ImageDraw.Draw(img)
+
+    left, right = 90, W - 90
+    max_w = right - left
+    face = SANS_B if font == "sans" else SERIF_B
+    for size in (46, 44, 42, 40, 38, 36, 34, 32):
+        qf = ImageFont.truetype(face, size)
+        lines = wrap(quote, qf, max_w, d)
+        lh = int(size * 1.65)
+        if len(lines) * lh <= 300 and not orphan(quote, qf, max_w, d):
+            break
+    block_h = len(lines) * lh
+    y = (H - block_h) // 2
+    for ln in lines:
+        lw = d.textlength(ln, font=qf)
+        x = (W - lw) / 2
+        # soft shadow keeps white text readable on bright patches
+        d.text((x + 2, y + 2), ln, font=qf, fill=(0, 0, 0))
+        d.text((x, y), ln, font=qf, fill=(250, 250, 247))
+        y += lh
+
+    # top-left: article title, bottom-right: author
+    tf = ImageFont.truetype(SANS_M, 24)
+    t_lines = wrap("note「" + title + "」", tf, max_w, d)
+    d.text((56, 40), t_lines[0] + ("…" if len(t_lines) > 1 else ""), font=tf, fill=(235, 235, 230))
+    af = ImageFont.truetype(SANS, 22)
+    author = "並木 将仁"
+    aw = d.textlength(author, font=af)
+    d.text((W - 56 - aw, H - 64), author, font=af, fill=(225, 225, 220))
+    img.save(out, "PNG", optimize=True)
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("quote")
@@ -165,5 +209,12 @@ if __name__ == "__main__":
     p.add_argument("--bg", help="背景画像（文字なし）。省略時は無地のカード")
     p.add_argument("--focus", type=float, default=0.5,
                    help="背景を切り抜くときの横位置（0=左寄せ, 1=右寄せ）")
+    p.add_argument("--layout", choices=["split", "full"], default="split",
+                   help="split=左に紙・右に画像 / full=画像を全面に敷き白文字")
+    p.add_argument("--font", choices=["sans", "serif"], default="sans",
+                   help="full のときの引用の書体")
     a = p.parse_args()
-    make(a.quote, a.title, a.out, a.bg, a.focus)
+    if a.bg and a.layout == "full":
+        make_full(a.quote, a.title, a.out, a.bg, a.focus, a.font)
+    else:
+        make(a.quote, a.title, a.out, a.bg, a.focus)
