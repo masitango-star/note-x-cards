@@ -1,5 +1,14 @@
-import sys
-from PIL import Image, ImageDraw, ImageFont
+"""引用カードを作る。
+
+使い方:
+  python3 scripts/make_card.py "<引用>" "<記事タイトル>" cards/YYYY-MM-DD.png
+  python3 scripts/make_card.py "<引用>" "<記事タイトル>" cards/YYYY-MM-DD.png --bg backgrounds/xxx.png
+
+--bg を付けると、背景画像をカード右側に敷き、左の紙色の面に引用を載せる。
+背景画像は文字を含まないもの（引用の文字は必ずこのスクリプトが描く）。
+"""
+import argparse
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H = 1200, 675
 BG = (244, 241, 234)
@@ -15,6 +24,8 @@ NO_START = set("、。，．・：；？！ー」』）】〕…‥ぁぃぅぇ�
 NO_END = set("「『（【〔")
 BREAK_AFTER = set("、。」』をはがのにでともへやて")
 NO_LEAD = set("にをはがのでともへやてだ")
+# looks like a particle break but is inside a word (e.g. 「でき」る)
+BAD_PAIRS = {("で", "き")}
 
 
 def wrap(text, font, max_w, draw):
@@ -31,7 +42,8 @@ def wrap(text, font, max_w, draw):
                 if pos <= 0:
                     break
                 nxt = (line[pos:] + ch)[0]
-                if line[pos - 1] in BREAK_AFTER and nxt not in NO_START and nxt not in NO_LEAD:
+                if (line[pos - 1] in BREAK_AFTER and nxt not in NO_START and nxt not in NO_LEAD
+                        and (line[pos - 1], nxt) not in BAD_PAIRS):
                     ch = line[pos:] + ch
                     line = line[:pos]
                     break
@@ -48,19 +60,62 @@ def wrap(text, font, max_w, draw):
     return lines
 
 
-def make(quote, title, out):
-    img = Image.new("RGB", (W, H), BG)
-    d = ImageDraw.Draw(img)
+def orphan(text, font, max_w, draw):
+    """True if any paragraph would end with a stray 1-3 character line (e.g. 「か。」)."""
+    for para in text.split("\n"):
+        pl = wrap(para, font, max_w, draw)
+        if len(pl) > 1 and len(pl[-1]) <= 3:
+            return True
+    return False
 
-    left, right = 110, W - 110
+
+def cover(src, w, h, focus_x=0.5):
+    """Scale src to cover w x h, cropping around focus_x (0=left, 1=right)."""
+    sw, sh = src.size
+    s = max(w / sw, h / sh)
+    nw, nh = int(sw * s + 0.5), int(sh * s + 0.5)
+    src = src.resize((nw, nh), Image.LANCZOS)
+    x = int((nw - w) * focus_x)
+    y = (nh - h) // 2
+    return src.crop((x, y, x + w, y + h))
+
+
+def base_with_bg(bg_path, focus_x):
+    """Paper on the left, background image on the right, with a soft fade between."""
+    img = Image.new("RGB", (W, H), BG)
+    img_x = 660  # image starts here; a soft fade runs over its left edge
+    pic = cover(Image.open(bg_path).convert("RGB"), W - img_x, H, focus_x)
+    img.paste(pic, (img_x, 0))
+    fade = 120
+    mask = Image.new("L", (W, H), 0)
+    md = ImageDraw.Draw(mask)
+    for i in range(fade):
+        # paper opacity falls from 255 to 0 across the fade band
+        a = int(255 * (1 - i / fade) ** 1.6)
+        md.line([(img_x + i, 0), (img_x + i, H)], fill=a)
+    md.rectangle([0, 0, img_x - 1, H], fill=255)
+    paper = Image.new("RGB", (W, H), BG)
+    return Image.composite(paper, img, mask), img_x
+
+
+def make(quote, title, out, bg=None, focus_x=0.5):
+    if bg:
+        img, img_x = base_with_bg(bg, focus_x)
+        left, right = 80, img_x + 10
+        sizes = (44, 42, 40, 38, 36, 34, 32, 30)
+    else:
+        img = Image.new("RGB", (W, H), BG)
+        left, right = 110, W - 110
+        sizes = (52, 48, 44, 40, 36, 32)
+    d = ImageDraw.Draw(img)
     max_w = right - left
 
     # size the quote to fit
-    for size in (52, 48, 44, 40, 36, 32):
+    for size in sizes:
         qf = ImageFont.truetype(SERIF, size)
         lines = wrap(quote, qf, max_w, d)
         lh = int(size * 1.7)
-        if len(lines) * lh <= 330:
+        if len(lines) * lh <= 330 and not orphan(quote, qf, max_w, d):
             break
 
     # opening mark
@@ -75,16 +130,40 @@ def make(quote, title, out):
 
     # footer
     d.line([(left, 540), (left + 60, 540)], fill=ACCENT, width=3)
-    tf = ImageFont.truetype(SANS_M, 26)
-    t_lines = wrap("note「" + title + "」", tf, max_w - 260, d)
-    d.text((left, 562), t_lines[0] + ("…" if len(t_lines) > 1 else ""), font=tf, fill=SUB)
     af = ImageFont.truetype(SANS, 24)
     author = "並木 将仁"
-    aw = d.textlength(author, font=af)
-    d.text((right - aw, 564), author, font=af, fill=SUB)
+    if bg:
+        # title (up to 2 lines) and author, all on the paper side
+        for ts in (22, 21, 20):
+            tf = ImageFont.truetype(SANS_M, ts)
+            t_lines = wrap("note「" + title + "」", tf, max_w, d)
+            if len(t_lines) == 1 or len(t_lines[-1]) > 3:
+                break
+        if len(t_lines) > 2:
+            t_lines = t_lines[:2]
+            t_lines[1] = t_lines[1][:-1] + "…"
+        ty = 556
+        for tl in t_lines:
+            d.text((left, ty), tl, font=tf, fill=SUB)
+            ty += 32
+        d.text((left, ty + 4), author, font=ImageFont.truetype(SANS, 20), fill=SUB)
+    else:
+        tf = ImageFont.truetype(SANS_M, 26)
+        t_lines = wrap("note「" + title + "」", tf, max_w - 260, d)
+        d.text((left, 562), t_lines[0] + ("…" if len(t_lines) > 1 else ""), font=tf, fill=SUB)
+        aw = d.textlength(author, font=af)
+        d.text((right - aw, 564), author, font=af, fill=SUB)
 
     img.save(out, "PNG", optimize=True)
 
 
 if __name__ == "__main__":
-    make(sys.argv[1], sys.argv[2], sys.argv[3])
+    p = argparse.ArgumentParser()
+    p.add_argument("quote")
+    p.add_argument("title")
+    p.add_argument("out")
+    p.add_argument("--bg", help="背景画像（文字なし）。省略時は無地のカード")
+    p.add_argument("--focus", type=float, default=0.5,
+                   help="背景を切り抜くときの横位置（0=左寄せ, 1=右寄せ）")
+    a = p.parse_args()
+    make(a.quote, a.title, a.out, a.bg, a.focus)
