@@ -52,7 +52,10 @@
 7. **Buffer に下書き登録**：`create_post` を `saveToDraft: true`、`schedulingType: automatic` で呼ぶ。
    - thread 形式は `text` に1投稿目、`metadata.twitter.thread` に2投稿すべて（1投稿目に画像）を入れる。
    - `mode`・`dueAt` は指定しない。**キュー登録・即時投稿は絶対にしない。**
-7b. **LinkedIn の下書き**：X と同じ記事・同じ引用で、LinkedIn チャンネルに `create_post`（`saveToDraft: true`、`schedulingType: automatic`、`mode`・`dueAt` なし）を1本作る。形式（link / thread）に関係なく、常に次の1投稿（画像なし。リンクプレビューは Buffer に任せる）：
+7b. **LinkedIn の下書き**：X と同じ記事・同じ引用で、LinkedIn チャンネルに `create_post`（`saveToDraft: true`、`schedulingType: automatic`、`mode`・`dueAt` なし）を1本作る。本文は形式に関係なく下の型。添付は X の形式に合わせて日替わりにする（2026-12-02 massa 決定。LinkedIn でも「リンクプレビュー」と「引用カード」を比べる）：
+   - **link の日**：画像なし。`metadata.linkedin.linkAttachment` を必ず明示する（指定しないとプレビューが付かない）。`url`＝記事URL、`title`＝記事ページの og:title、`description`＝og:description の冒頭から文単位で40〜80字、`thumbnail`＝og:image。
+   - **thread の日**：手順6で作った引用カードを `assets` に付ける（X と同じコミットID固定の raw URL・同じ altText）。`linkAttachment` は付けない（画像と併用できない）。URL は本文末尾の文字リンクのみ。
+   - 引用カードの生成・push に失敗して X を link 形式にした日は、LinkedIn も link の日の扱いにする。
      ```
      <記事の一節（原文のまま。X と同じ引用）>
 
@@ -95,4 +98,4 @@
 
 - 2026-12-10 以降の実行では、下書き作成に加えて、2026-11-26 以降に送信済みの投稿の数字を `list_posts`（includeMetrics: true）で取り、`link` と `thread` の平均（表示回数、エンゲージメント、リンククリックなど取れる指標）を比べて報告の末尾に短く添える。
 - 形式の切り替えは massa が決める。決まるまでは日替わりを続ける。
-- A/B の比較は X のみで行う（LinkedIn は形式が毎日同じなので比較対象に入れない）。
+- LinkedIn も同じ日替わり（link の日＝リンクプレビュー、thread の日＝引用カード画像）なので、X と LinkedIn をそれぞれ別に、形式ごとの平均を比べる。LinkedIn は 2026-12-02 開始（12-02 分はプレビューを後から付けた）。
