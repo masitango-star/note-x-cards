@@ -1,6 +1,6 @@
-# note → X 日次投稿 運用手順（RUNBOOK）
+# note → X / LinkedIn 日次投稿 運用手順（RUNBOOK）
 
-毎朝の予約タスクがこの手順に従って、その日の投稿をBufferに**下書き**として登録し、massa にチャットで承認を依頼する。
+毎朝の予約タスクがこの手順に従って、その日の投稿（X と LinkedIn の2本）をBufferに**下書き**として登録し、massa にチャットで承認を依頼する。
 **massa がそのセッションで明確に OK と返すまで、Claude はキュー登録・予約・即時投稿を絶対にしない。**（massa が Buffer アプリで自分で承認することもある）
 
 ## 固定情報
@@ -8,14 +8,15 @@
 - note：https://note.com/telos_eros_ethos （RSS：https://note.com/telos_eros_ethos/rss）
 - Buffer 組織「My organization」：`6b07675f5098443dec0a2c3d`
 - Buffer チャンネル（X / @masitango）：`6b07682d8541f09ecba525a7`
-- 投稿時刻：毎日 12:15 JST（Buffer のキュー設定。承認された下書きがこの枠で出る）
+- Buffer チャンネル（LinkedIn / Masahito Namiki）：`6b0f5fb08541f09ecb12fa26`（2026-12-02 追加）
+- 投稿時刻：毎日 12:15 JST（X・LinkedIn とも。承認された下書きをこの時刻に予約する）
 - 画像置き場：このリポジトリ `masitango-star/note-x-cards` の `cards/`
 - 投稿履歴：このリポジトリの `history.csv`
 - 日付は常に JST で扱う
 
 ## 手順
 
-1. **重複防止**：Buffer の `list_posts`（status: draft, scheduled）と `history.csv` を見て、今日の日付の投稿が既にあれば何もせず終了する。
+1. **重複防止**：Buffer の `list_posts`（status: draft, scheduled。X と LinkedIn の両チャンネル）と `history.csv` を見て、今日の日付の投稿が既にあれば何もせず終了する（片方だけある場合は、ない方だけ作る）。
 2. **形式を決める（A/Bテスト）**：`(今日 − 2026-11-26)` の日数が偶数なら `link`、奇数なら `thread`。
 3. **記事を選ぶ**：RSS を取得し、次の優先順で1本選ぶ。
    - まだ一度も紹介していない記事（新着を最優先）
@@ -51,15 +52,32 @@
 7. **Buffer に下書き登録**：`create_post` を `saveToDraft: true`、`schedulingType: automatic` で呼ぶ。
    - thread 形式は `text` に1投稿目、`metadata.twitter.thread` に2投稿すべて（1投稿目に画像）を入れる。
    - `mode`・`dueAt` は指定しない。**キュー登録・即時投稿は絶対にしない。**
-8. **履歴を記録**：`history.csv` に1行追記（date, format, article_url, article_title, quote, buffer_post_id, note）して commit・push。
+7b. **LinkedIn の下書き**：X と同じ記事・同じ引用で、LinkedIn チャンネルに `create_post`（`saveToDraft: true`、`schedulingType: automatic`、`mode`・`dueAt` なし）を1本作る。形式（link / thread）に関係なく、常に次の1投稿（画像なし。リンクプレビューは Buffer に任せる）：
+     ```
+     <記事の一節（原文のまま。X と同じ引用）>
+
+     <論考の出発点・背景を1〜2文（です・ます調）>
+
+     <この論考で何を考えたかを1〜2文。結論そのものは書かない>
+
+     <X と同じ趣旨の問いを、です・ます調で1文>
+
+     ▼note「<記事タイトル>」
+     <記事URL>
+     ```
+   - 全体で250〜450字程度。`COPY_GUIDE.md` の原則・使わない語・点検リストを同じように通す（ハッシュタグ・絵文字なし）。
+   - 記事に読者向けの付録（シミュレーター等）があれば、事実として一文で触れてよい。
+   - 作例：2026-12-02 の LinkedIn 投稿（Buffer ID `6b0f60135cc14d2c86aaf14a`）。
+8. **履歴を記録**：`history.csv` に1行追記（date, format, article_url, article_title, quote, buffer_post_id, note）して commit・push。`buffer_post_id` は X の ID。LinkedIn の ID は note 欄に `LinkedIn:<ID>` と書く（紹介回数を二重に数えないよう、行は1日1行のまま）。
 9. **承認依頼**：最後のメッセージで、massa に承認を依頼する。
-   - 冒頭に「今日（M/D）12:15予定｜<形式>」
-   - 各投稿の本文を全文そのまま見せる（thread なら1投稿目・2投稿目を分けて）
+   - 冒頭に「今日（M/D）12:15予定｜<形式>＋LinkedIn」
+   - 各投稿の本文を全文そのまま見せる（X：thread なら1投稿目・2投稿目を分けて。続けて LinkedIn）
    - thread の日は引用カード画像を SendUserFile で添付して見せる
-   - 「このままで良ければOK、直したいところがあれば修正内容を教えてください」で締める
+   - 「このままで良ければOK、直したいところがあれば修正内容を教えてください」で締める（X だけ・LinkedIn だけの OK もありうると添える）
 
 ## 承認を受けたとき（同じセッションで massa が返信してきた場合）
 
+- OK は投稿ごとに扱う。「OK」だけなら X と LinkedIn の両方、「X はOK」なら X だけを予約し、もう一方は下書きのまま返事を待つ。
 - **OK（🙆‍♀️ や「いいよ」なども含む明確な了承）**：`edit_post` でその下書きを `mode: customScheduled`、`dueAt: <当日>T12:15:00+09:00`、`saveToDraft: false` にして予約する。`create_post` に draftId を渡す方法は下書きが重複して残るので使わない。予約後に `list_posts` で予約済みになったこと・下書きが残っていないことを確認し、「12:15に予約しました」と一言返す。
 - **修正の指示**：`edit_post` で本文（thread なら outer text と `metadata.twitter.thread` の全投稿）を直し、直した全文を見せてもう一度 OK をもらう。引用カードの文を変える場合は画像を作り直し、新しいコミットIDのURLで差し替える。
 - **12:15 を過ぎてから OK が来た**：その日の投稿は見送るか、すぐ後の時刻にするかを massa に聞く（勝手に即時投稿しない）。
@@ -69,6 +87,7 @@
 ## 失敗時
 
 - 画像の生成・push・URL確認のどれかに失敗した → その日は `link` 形式で下書きを作り、`history.csv` の note 欄に理由を書く。報告でも一言伝える。
+- LinkedIn だけ失敗した（チャンネルが切れている等） → X は通常どおり進め、報告で LinkedIn が作れなかったことと理由を伝える。
 - Buffer の呼び出しが失敗した → 1回だけ再試行。それでも駄目なら、作った投稿文を報告に載せて終了（massa が手で入れられるように）。
 - RSS や記事本文が取れない → 1回再試行。駄目なら履歴にある過去の記事と引用を使い回さず、報告で状況を伝えて終了。
 
@@ -76,3 +95,4 @@
 
 - 2026-12-10 以降の実行では、下書き作成に加えて、2026-11-26 以降に送信済みの投稿の数字を `list_posts`（includeMetrics: true）で取り、`link` と `thread` の平均（表示回数、エンゲージメント、リンククリックなど取れる指標）を比べて報告の末尾に短く添える。
 - 形式の切り替えは massa が決める。決まるまでは日替わりを続ける。
+- A/B の比較は X のみで行う（LinkedIn は形式が毎日同じなので比較対象に入れない）。
