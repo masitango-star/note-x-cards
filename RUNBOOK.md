@@ -39,7 +39,12 @@ X は平日毎日1本。LinkedIn は週2本まで、条件を満たす日だけ�
    - (a) **サイトの新着**：会社サイトのニュース・活動情報に、`site_items.csv` で未紹介（introduced が空）の項目がある。→ その項目を紹介する（手順7c）。
    - (b) **note の新着**：X が note の新着を初めて紹介する日。→ X と同じ記事・同じ引用で作る（手順7b）。
    - (c) **木曜の時点で、その週の LinkedIn が0本**。→ X と同じ記事で作る（手順7b）。
-   - サイトの確認：https://telos-eros-ethos.com/about/information/ を読み、一覧の項目を `site_items.csv` と照らす。新しい項目は1行追加する（site_status＝掲載済み）。「掲載予定」の行がサイトに載ったら site_status を「掲載済み」に、site_date をサイトの日付に直す。シェルからサイトに届かないとき（プロキシ 403）は WebFetch か web-fetch エージェントで読む。それでも読めなければ、(a) は飛ばして報告で伝える。
+   - サイトの確認：カテゴリ別の RSS 3本を `curl` で取得する（2026-12-03 にドメイン許可済み。どれも WordPress の RSS、pubDate は UTC なので JST に直す）。
+     - お知らせ：https://telos-eros-ethos.com/info-category/news/feed/
+     - メディア関連：https://telos-eros-ethos.com/info-category/media/feed/
+     - 書籍：https://telos-eros-ethos.com/info-category/books/feed/
+     - サイト全体の「最新情報」フィード（/about/information/?feed=rss2）は壊れていて使えない。各項目のリンクはサイト内の紹介ページなので、外部記事の URL はそのページ本文か、一覧ページ https://telos-eros-ethos.com/about/information/ から取る。
+   - 項目を `site_items.csv` と照らす（タイトルで照合）。新しい項目は1行追加する（site_status＝掲載済み）。「掲載予定」の行がサイトに載ったら site_status を「掲載済み」に、site_date をサイトの日付に直す。RSS が取れなければ一覧ページを読む。それも駄目なら (a) は飛ばして報告で伝える。
    - 古い記事（インターブランド時代の取材など）や、時計のタイアップのように本業と離れた項目は、新しい項目より後に回す。紹介するかどうか迷う項目は、下書きを作る前に報告で massa に聞く。
 4. **本文を読む**：記事URLを取得して本文を読む。引用は必ず本文から**原文のまま**取る。
    - 1〜2文、全角で25〜60字程度。文の途中で切らない（文単位で短くするのは可）
