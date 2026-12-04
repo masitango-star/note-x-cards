@@ -100,6 +100,14 @@ def base_with_bg(bg_path, focus_x):
     return Image.composite(paper, img, mask), img_x
 
 
+LABEL = None   # None -> note「title」; "book" -> 『title』
+AUTHOR = "並木 将仁"
+
+
+def label(title):
+    return "『" + title + "』" if LABEL == "book" else "note「" + title + "」"
+
+
 def make(quote, title, out, bg=None, focus_x=0.5):
     if bg:
         img, img_x = base_with_bg(bg, focus_x)
@@ -133,12 +141,12 @@ def make(quote, title, out, bg=None, focus_x=0.5):
     # footer
     d.line([(left, 540), (left + 60, 540)], fill=ACCENT, width=3)
     af = ImageFont.truetype(SANS, 24)
-    author = "並木 将仁"
+    author = AUTHOR
     if bg:
         # title (up to 2 lines) and author, all on the paper side
         for ts in (22, 21, 20):
             tf = ImageFont.truetype(SANS_M, ts)
-            t_lines = wrap("note「" + title + "」", tf, max_w, d)
+            t_lines = wrap(label(title), tf, max_w, d)
             if len(t_lines) == 1 or len(t_lines[-1]) > 3:
                 break
         if len(t_lines) > 2:
@@ -151,7 +159,7 @@ def make(quote, title, out, bg=None, focus_x=0.5):
         d.text((left, ty + 4), author, font=ImageFont.truetype(SANS, 20), fill=SUB)
     else:
         tf = ImageFont.truetype(SANS_M, 26)
-        t_lines = wrap("note「" + title + "」", tf, max_w - 260, d)
+        t_lines = wrap(label(title), tf, max_w - 260, d)
         d.text((left, 562), t_lines[0] + ("…" if len(t_lines) > 1 else ""), font=tf, fill=SUB)
         aw = d.textlength(author, font=af)
         d.text((right - aw, 564), author, font=af, fill=SUB)
@@ -192,10 +200,10 @@ def make_full(quote, title, out, bg, focus_x=0.5, font="sans"):
 
     # top-left: article title, bottom-right: author
     tf = ImageFont.truetype(SANS_M, 24)
-    t_lines = wrap("note「" + title + "」", tf, max_w, d)
+    t_lines = wrap(label(title), tf, max_w, d)
     d.text((56, 40), t_lines[0] + ("…" if len(t_lines) > 1 else ""), font=tf, fill=(235, 235, 230))
     af = ImageFont.truetype(SANS, 22)
-    author = "並木 将仁"
+    author = AUTHOR
     aw = d.textlength(author, font=af)
     d.text((W - 56 - aw, H - 64), author, font=af, fill=(225, 225, 220))
     img.save(out, "PNG", optimize=True)
@@ -213,7 +221,13 @@ if __name__ == "__main__":
                    help="split=左に紙・右に画像 / full=画像を全面に敷き白文字")
     p.add_argument("--font", choices=["sans", "serif"], default="sans",
                    help="full のときの引用の書体")
+    p.add_argument("--book", action="store_true",
+                   help="書籍の引用カード。題名を『』で囲む（note「」を付けない）")
+    p.add_argument("--author", default="並木 将仁",
+                   help="右下／下部の著者表記（例：「R.チェスナット 他／並木将仁 監訳」）")
     a = p.parse_args()
+    LABEL = "book" if a.book else None
+    AUTHOR = a.author
     if a.bg and a.layout == "full":
         make_full(a.quote, a.title, a.out, a.bg, a.focus, a.font)
     else:
