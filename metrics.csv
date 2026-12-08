@@ -5,3 +5,5 @@ recorded_date,post_date,channel,post_id,format,kind,source,days_after,impression
 2026-12-07,2026-11-29,X,6b0b4b4d64285fb3373c86f4,thread,初回,note,8,33,,0,1,0,0,6.06
 2026-12-08,2026-11-30,X,6b0c9cbefdca5b4894070dcd,link,初回,note,8,41,,0,0,0,0,0
 2026-12-08,2026-12-01,X,6b0dee57e0b2b86c89e69bb5,thread,初回,note,7,29,,0,1,0,0,10.34
+2026-12-09,2026-12-02,X,6b0f3fcb43d88d105f662b30,link,初回,note,7,71,,0,0,0,0,1.41
+2026-12-09,2026-12-02,LinkedIn,6b0f60135cc14d2c86aaf14a,link,初回,note,7,329,201,3,0,,,0.91
